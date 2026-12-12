@@ -1,0 +1,60 @@
+name: Build DuoshanAuto APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:          # 允许在 Actions 页面手动点一下触发
+
+permissions:
+  contents: write             # ← 关键：要发 Release 必须有这个
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 拉源码
+        uses: actions/checkout@v4
+
+      - name: 装 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 装 Android SDK + 生成 gradle wrapper
+        run: |
+          export ANDROID_HOME=$RUNNER_TEMP/android-sdk
+          mkdir -p $ANDROID_HOME/cmdline-tools
+          curl -sL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/cmd.zip
+          unzip -q /tmp/cmd.zip -d $ANDROID_HOME/cmdline-tools
+          mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_HOME \
+              "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+          # 没有 wrapper jar 就用 gradle 现编一个
+          curl -sL "https://services.gradle.org/distributions/gradle-8.7-bin.zip" -o /tmp/gradle.zip
+          unzip -q /tmp/gradle.zip -d /opt/gradle
+          export PATH=$PATH:/opt/gradle/gradle-8.7/bin
+          gradle wrapper --gradle-version 8.7 --no-daemon
+
+      - name: 编 debug APK
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: 确认 APK 出来了
+        run: ls -lh app/build/outputs/apk/debug/app-debug.apk
+
+      - name: 把 APK 挂到 artifacts（登录后可下）
+        uses: actions/upload-artifact@v4
+        with:
+          name: DuoshanAuto-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+
+      - name: 发到 Releases（手机免登录直接点 apk 下载）
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view latest || gh release create latest -t "自动构建" -n "多闪自动回复无障碍版，每次 push 自动更新"
+          gh release upload latest app/build/outputs/apk/debug/app-debug.apk --clobber

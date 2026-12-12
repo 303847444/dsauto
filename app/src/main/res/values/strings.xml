@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">多闪自动回复</string>
+    <string name="acc_desc">监听多闪聊天窗口，用于把回复填进输入框并点击发送</string>
+</resources>
