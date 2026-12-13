@@ -1,4 +1,9 @@
-#!/usr/bin/env sh
-# 极简 gradlew：委托给环境里的 gradle（CI 由 setup-gradle 提供）
+#!/bin/sh
+# 本地/CI 通用：优先用 gradle-wrapper.jar，否则退回环境里的 gradle
 set -e
-exec gradle "$@"
+DIR="$(cd "$(dirname "$0")" && pwd)"
+if [ -f "$DIR/gradle/wrapper/gradle-wrapper.jar" ]; then
+  exec java -jar "$DIR/gradle/wrapper/gradle-wrapper.jar" "$@"
+else
+  exec gradle "$@"
+fi
